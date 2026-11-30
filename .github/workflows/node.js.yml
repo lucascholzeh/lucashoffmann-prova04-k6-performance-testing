@@ -1,6 +1,7 @@
 name: K6 Performance Testing
 
 on:
+  workflow_dispatch:
   push:
     branches: [master]
   pull_request:
@@ -17,7 +18,21 @@ jobs:
 
       - name: Setup K6
         uses: grafana/setup-k6-action@v1.2.2
-      - name: Run local k6 test
-        uses: grafana/run-k6-action@v1.4.0
+
+      - name: Start HTTPBingo
+        run: |
+          docker run --detach --rm --publish 127.0.0.1:8080:8080 ghcr.io/mccutchen/go-httpbin:2.26.0
+          curl --fail --silent --show-error --retry 10 --retry-connrefused http://127.0.0.1:8080/status/200
+
+      - name: Prepare report directory
+        run: rm -f src/output/*.html
+
+      - name: Run k6 performance test
+        run: npm run test
+
+      - name: Upload k6 reports
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          path: src/tests
+          name: k6-reports
+          path: src/output/*.html
